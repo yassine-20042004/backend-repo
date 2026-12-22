@@ -1,6 +1,10 @@
 pipeline {
     agent any
 
+    tools {
+        maven 'Maven'
+    }
+
     environment {
         IMAGE_NAME = "yassine-20042004/backend"
         IMAGE_TAG  = "release-${env.GIT_COMMIT}"
@@ -32,29 +36,20 @@ pipeline {
 
         stage('Build Docker Image') {
             steps {
-                sh 'docker build -t $IMAGE_NAME:$IMAGE_TAG .'
-            }
-        }
-
-        stage('Login Docker Hub') {
-            steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-creds',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_PASS'
-                )]) {
-                    sh 'echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin'
+                script {
+                    env.BUILT_IMAGE = docker.build("${env.IMAGE_NAME}:${env.IMAGE_TAG}")
                 }
             }
         }
 
         stage('Push Docker Image') {
             steps {
-                sh 'docker push $IMAGE_NAME:$IMAGE_TAG'
                 script {
-                    if (env.BRANCH_NAME == 'main') {
-                        sh 'docker tag $IMAGE_NAME:$IMAGE_TAG $IMAGE_NAME:latest'
-                        sh 'docker push $IMAGE_NAME:latest'
+                    docker.withRegistry('https://registry-1.docker.io', 'dockerhub-creds') {
+                        env.BUILT_IMAGE.push()
+                        if (env.BRANCH_NAME == 'main') {
+                            env.BUILT_IMAGE.push('latest')
+                        }
                     }
                 }
             }
@@ -62,7 +57,9 @@ pipeline {
     }
 
     post {
-        always { cleanWs() }
+        always {
+            cleanWs()
+        }
         success {
             slackSend(
                 channel: '#jenkins-builds',
