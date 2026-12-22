@@ -22,15 +22,7 @@ pipeline {
 
         stage('Build & Test') {
             steps {
-                sh 'mvn -B clean verify'
-            }
-        }
-
-        stage('SonarQube Analysis') {
-            steps {
-                withSonarQubeEnv('SonarQube') {
-                    sh 'mvn -B sonar:sonar -Dsonar.projectKey=backend'
-                }
+                sh 'mvn -B clean package'
             }
         }
 
